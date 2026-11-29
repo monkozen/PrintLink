@@ -4,20 +4,16 @@ using PrintLink.Receiver.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace PrintLink.Receiver;
 
-/// <summary>
-/// The glass dashboard. It displays what the receiver service reports
-/// and never touches the network itself.
-/// </summary>
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _clockTimer;
@@ -50,8 +46,6 @@ public partial class MainWindow : Window
             "PrintLinkReceived");
 
         SetSaveFolder(defaultFolder);
-
-        // The window starts in the "not listening" state so the operator chooses when to begin.
         ApplyListeningState(false);
     }
 
@@ -113,12 +107,14 @@ public partial class MainWindow : Window
         FooterStatusText.Text = $"Stopped · port {PrintLinkProtocol.Port} is closed";
     }
 
-    /// <summary>Keeps the badges, button and folder controls in step with the listener.</summary>
     private void ApplyListeningState(bool isListening)
     {
         if (isListening)
         {
+            ListenerStatusPill.Background = (Brush)FindResource("SuccessTintBrush");
+            ListenerStatusPill.BorderBrush = (Brush)FindResource("SuccessBorderBrush");
             ListenerStateText.Text = "Listening";
+            ListenerStateText.Foreground = (Brush)FindResource("SuccessBrush");
             ListenerDot.Fill = (Brush)FindResource("SuccessBrush");
             ToggleListeningButton.Style = (Style)FindResource("DangerActionButton");
             ToggleLabelText.Text = "Stop Listening";
@@ -126,15 +122,30 @@ public partial class MainWindow : Window
         }
         else
         {
+            ListenerStatusPill.Background = (Brush)FindResource("InsetBackgroundBrush");
+            ListenerStatusPill.BorderBrush = (Brush)FindResource("CardBorderBrush");
             ListenerStateText.Text = "Idle";
+            ListenerStateText.Foreground = (Brush)FindResource("TextPrimaryBrush");
             ListenerDot.Fill = (Brush)FindResource("TextDimBrush");
             ToggleListeningButton.Style = (Style)FindResource("PrimaryActionButton");
             ToggleLabelText.Text = "Start Listening";
             ToggleIconText.Text = "\uE768";
         }
 
-        // The folder is locked while files could arrive, as the design notes say.
         BrowseButton.IsEnabled = !isListening;
+    }
+
+    private void CopyEndpointButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText($"{LocalIpText.Text}:{PortText.Text}");
+            FooterStatusText.Text = "Copied IP and port to clipboard";
+        }
+        catch (Exception ex)
+        {
+            FooterStatusText.Text = $"Could not copy · {ex.Message}";
+        }
     }
 
     private void BrowseButton_Click(object sender, RoutedEventArgs e)
@@ -152,6 +163,40 @@ public partial class MainWindow : Window
 
         if (dialog.ShowDialog(this) == true)
             SetSaveFolder(dialog.FolderName);
+    }
+
+    private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(_receiver.SaveFolder);
+            Process.Start(new ProcessStartInfo(_receiver.SaveFolder) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            FooterStatusText.Text = $"Could not open folder · {ex.Message}";
+        }
+    }
+
+    private void OpenReceivedFileButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ReceivedFile file })
+            return;
+
+        if (string.IsNullOrWhiteSpace(file.SavedPath) || !File.Exists(file.SavedPath))
+        {
+            FooterStatusText.Text = $"File not found · {file.FileName}";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(file.SavedPath) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            FooterStatusText.Text = $"Could not open {file.FileName} · {ex.Message}";
+        }
     }
 
     private void SetSaveFolder(string folder)
@@ -206,7 +251,6 @@ public partial class MainWindow : Window
 
             FooterStatusText.Text = $"Saved {e.FileName} · SHA-256 {e.Sha256Hex[..12]}...";
 
-            // Let the finished transfer stay visible for a moment, then go back to waiting.
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             timer.Tick += (_, _) =>
             {
@@ -217,10 +261,6 @@ public partial class MainWindow : Window
         });
     }
 
-    /// <summary>
-    /// A second phone tried to send while another document was arriving. Nothing was
-    /// saved, and the current transfer keeps running, so only the footer changes.
-    /// </summary>
     private void OnTransferRejected(object? sender, TransferFailedEventArgs e)
     {
         Dispatcher.BeginInvoke(() => { FooterStatusText.Text = $"Sender refused · {e.Message}"; });
@@ -246,7 +286,6 @@ public partial class MainWindow : Window
         UpdateProgressWidth(0);
     }
 
-    /// <summary>The progress bar is a Border, so its width is a share of the track.</summary>
     private void UpdateProgressWidth(int percent)
     {
         double trackWidth = TransferProgressBar.Parent is FrameworkElement track
@@ -280,9 +319,6 @@ public partial class MainWindow : Window
         return (int)Math.Max(0, Math.Round(left / e.BytesPerSecond));
     }
 
-    /// <summary>
-    /// Finds a local IPv4 address so the operator can tell students what to type.
-    /// </summary>
     private static string FindLocalIpv4()
     {
         var addresses = new List<string>();

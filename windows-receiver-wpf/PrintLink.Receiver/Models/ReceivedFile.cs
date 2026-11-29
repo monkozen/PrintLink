@@ -1,9 +1,8 @@
+using System;
+using System.IO;
+
 namespace PrintLink.Receiver.Models;
 
-/// <summary>
-/// One row in the received-files table. This is only a display shape,
-/// not a record stored anywhere else.
-/// </summary>
 public class ReceivedFile
 {
     public string FileName { get; set; } = string.Empty;
@@ -15,4 +14,10 @@ public class ReceivedFile
     public string Status { get; set; } = string.Empty;
 
     public string SavedPath { get; set; } = string.Empty;
+
+    public bool IsPdf => Path.GetExtension(FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
+
+    public string FileTypeLabel => IsPdf ? "PDF" : "DOCX";
+
+    public bool IsVerified => Status == "Verified";
 }

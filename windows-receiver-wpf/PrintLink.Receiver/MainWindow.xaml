@@ -106,7 +106,7 @@
                                 <TextBlock Text="CONNECTION" Style="{StaticResource Eyebrow}" />
                                 <TextBlock Text="Listener" Style="{StaticResource CardTitle}" Margin="0,3,0,0" />
                             </StackPanel>
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Top"
+                            <Border x:Name="ListenerStatusPill" HorizontalAlignment="Right" VerticalAlignment="Top"
                                     Style="{StaticResource StatusPill}">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse x:Name="ListenerDot" Width="8" Height="8"
@@ -118,12 +118,13 @@
                             </Border>
                         </Grid>
 
-                        <Border Grid.Row="1" Style="{StaticResource InsetPanel}" Margin="0,16,0,0" Padding="16,16">
+                        <Border Grid.Row="1" Style="{StaticResource InsetPanel}" Margin="0,16,0,0" Padding="14,16">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="1" />
-                                    <ColumnDefinition Width="108" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
                                 <StackPanel Grid.Column="0">
@@ -133,14 +134,25 @@
                                                Style="{StaticResource MonoValue}" />
                                 </StackPanel>
 
-                                <Border Grid.Column="1" Background="{StaticResource CardBorderBrush}" Margin="14,2" />
+                                <Border Grid.Column="1" Background="{StaticResource CardBorderBrush}" Margin="10,2" />
 
-                                <StackPanel Grid.Column="2">
+                                <StackPanel Grid.Column="2" Margin="0,0,10,0">
                                     <TextBlock Text="TCP PORT" FontSize="14" FontWeight="Bold" Margin="0,0,0,6"
                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="PortText" Text="5050" Style="{StaticResource MonoValue}"
                                                Foreground="{StaticResource AccentBlueBrush}" />
                                 </StackPanel>
+
+                                <Button Grid.Column="3" x:Name="CopyEndpointButton"
+                                        Style="{StaticResource SubtleActionButton}"
+                                        VerticalAlignment="Center"
+                                        Click="CopyEndpointButton_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                                   VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBlock Text="Copy" FontSize="14" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
                             </Grid>
                         </Border>
 
@@ -212,9 +224,15 @@
                         <Grid Grid.Row="3" Margin="0,12,0,0">
                             <TextBlock Text="Locked while listening" FontSize="14" VerticalAlignment="Center"
                                        Foreground="{StaticResource TextMutedBrush}" />
-                            <Button x:Name="BrowseButton" Content="Browse" HorizontalAlignment="Right"
-                                    Style="{StaticResource SecondaryActionButton}"
-                                    Click="BrowseButton_Click" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="BrowseButton" Content="Browse"
+                                        Style="{StaticResource SecondaryActionButton}"
+                                        Click="BrowseButton_Click" />
+                                <Button x:Name="OpenFolderButton" Content="Open"
+                                        Margin="8,0,0,0"
+                                        Style="{StaticResource SecondaryActionButton}"
+                                        Click="OpenFolderButton_Click" />
+                            </StackPanel>
                         </Grid>
 
                         <Border Grid.Row="5" Style="{StaticResource InfoPill}" HorizontalAlignment="Left"
@@ -410,11 +428,96 @@
                                   RowStyle="{StaticResource SolidDataGridRow}"
                                   Margin="20,6,20,12">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="FILE NAME" Width="27*" Binding="{Binding FileName}" />
-                                <DataGridTextColumn Header="RECEIVED" Width="12*" Binding="{Binding ReceivedAt}" />
-                                <DataGridTextColumn Header="SIZE" Width="9*" Binding="{Binding Size}" />
-                                <DataGridTextColumn Header="STATUS" Width="18*" Binding="{Binding Status}" />
-                                <DataGridTextColumn Header="SAVED PATH" Width="28*" Binding="{Binding SavedPath}" />
+                                <DataGridTemplateColumn Header="FILE NAME" Width="26*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" CornerRadius="6" Padding="8,2" Margin="0,0,10,0"
+                                                        VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{StaticResource InsetBackgroundBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsPdf}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource DangerTintBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding FileTypeLabel}" FontSize="14" FontWeight="Bold"
+                                                               VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource AccentBlueBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsPdf}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="{Binding FileName}" FontSize="14"
+                                                           FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding FileName}"
+                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="RECEIVED" Width="14*" Binding="{Binding ReceivedAt}" />
+                                <DataGridTextColumn Header="SIZE" Width="10*" Binding="{Binding Size}" />
+                                <DataGridTemplateColumn Header="STATUS" Width="16*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="10" Padding="10,3" HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{StaticResource DangerTintBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsVerified}" Value="True">
+                                                                <Setter Property="Background" Value="{StaticResource SuccessTintBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding Status}" FontSize="14" FontWeight="SemiBold"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsVerified}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="SAVED PATH" Width="24*" Binding="{Binding SavedPath}" />
+                                <DataGridTemplateColumn Header="ACTION" Width="Auto" MinWidth="88">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Open"
+                                                    Style="{StaticResource SecondaryActionButton}"
+                                                    Padding="12,4"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center"
+                                                    Click="OpenReceivedFileButton_Click" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
 

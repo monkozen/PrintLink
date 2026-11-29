@@ -16,7 +16,10 @@
 
     <SolidColorBrush x:Key="AccentBlueBrush" Color="#FF1768FF" />
     <SolidColorBrush x:Key="SuccessBrush" Color="#FF12B76A" />
+    <SolidColorBrush x:Key="SuccessTintBrush" Color="#FFECFDF3" />
+    <SolidColorBrush x:Key="SuccessBorderBrush" Color="#FFA6F4C5" />
     <SolidColorBrush x:Key="DangerBrush" Color="#FFD92D20" />
+    <SolidColorBrush x:Key="DangerTintBrush" Color="#FFFEF3F2" />
     <SolidColorBrush x:Key="DangerSoftBrush" Color="#FFF04438" />
 
     <LinearGradientBrush x:Key="HeaderBackgroundBrush" StartPoint="0,0" EndPoint="1,0">
@@ -209,6 +212,35 @@
                             <Setter TargetName="Chrome" Property="Background" Value="{StaticResource DataGridHeaderBrush}" />
                             <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
                             <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SubtleActionButton" TargetType="Button">
+        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource AccentBlueBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Chrome" CornerRadius="8"
+                            Background="{StaticResource CardBackgroundBrush}"
+                            BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource SecondaryButtonHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource SecondaryButtonPressedBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
