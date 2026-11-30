@@ -38,7 +38,10 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.printlink.discovery.DiscoveredReceiver
+import com.example.printlink.discovery.ReceiverDiscoveryClient
 import com.example.printlink.ui.theme.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,20 +75,47 @@ class MainActivity : ComponentActivity() {
             var ipAddress by rememberSaveable {
                 mutableStateOf(preferences.getString("receiver_ip", "").orEmpty())
             }
-            var connectionStatus by rememberSaveable { mutableStateOf("Not checked") }
+            var connectionStatus by remember { mutableStateOf("Not checked") }
             var pendingPermissionHost by rememberSaveable { mutableStateOf<String?>(null) }
             var isConnecting by remember { mutableStateOf(pendingPermissionHost != null) }
             var selectedUri by rememberSaveable { mutableStateOf<String?>(null) }
             var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
             var selectedSize by rememberSaveable { mutableStateOf<Long?>(null) }
             var showConnectionDetails by rememberSaveable { mutableStateOf(false) }
+            var showAdvancedSettings by rememberSaveable {
+                mutableStateOf(false)
+            }
+
+            var pendingDiscovery by rememberSaveable {
+                mutableStateOf(false)
+            }
+
+            var isDiscovering by remember {
+                mutableStateOf(pendingDiscovery)
+            }
+
+            var discoveryMessage by remember {
+                mutableStateOf("No receiver selected.")
+            }
+
+            var discoveredReceivers by remember {
+                mutableStateOf<List<DiscoveredReceiver>>(emptyList())
+            }
+
+            var selectedReceiverName by rememberSaveable {
+                mutableStateOf<String?>(null)
+            }
+
+            val discoveryClient = remember {
+                ReceiverDiscoveryClient(applicationContext)
+            }            
 
             // Keep the same activity-scoped ViewModel and transfer state contract.
             val transferVm: TransferViewModel = viewModel()
             val transferState by transferVm.uiState.collectAsStateWithLifecycle()
             val isSending = transferState.isSending
             val validIp = isValidIpv4(ipAddress.trim())
-            val controlsBusy = isSending || isConnecting
+            val controlsBusy = isSending || isConnecting || isDiscovering
 
             // A connection check is short-lived and independent of a document upload.
             // If rotation cancels a check, show Not checked rather than stale Connecting.
@@ -106,16 +136,119 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            fun selectReceiver(receiver: DiscoveredReceiver) {
+
+                selectedReceiverName = receiver.name
+
+                ipAddress = receiver.ipAddress
+
+                preferences.edit()
+                    .putString("receiver_ip", receiver.ipAddress)
+                    .apply()
+
+                connectionStatus = "Not checked"
+
+                showConnectionDetails = false
+
+                testConnection(receiver.ipAddress)
+            }
+
+            fun findReceivers() {
+
+                isDiscovering = true
+
+                discoveredReceivers = emptyList()
+
+                selectedReceiverName = null
+
+                connectionStatus = "Not checked"
+
+                showConnectionDetails = false
+
+                discoveryMessage = "Searching for PrintLink receivers..."
+
+                lifecycleScope.launch {
+
+                    try {
+
+                        val receivers =
+                            discoveryClient.discoverReceivers()
+
+                        discoveredReceivers = receivers
+
+                        discoveryMessage = when (receivers.size) {
+                            0 -> "No receivers found. Check your Wi-Fi or use Advanced Connection Settings."
+                            1 -> "1 receiver found."
+                            else -> "${receivers.size} receivers found."
+                        }
+
+                        if (receivers.size == 1) {
+                            selectReceiver(receivers.first())
+                        }
+
+                    } catch (e: CancellationException) {
+
+                        throw e
+
+                    } catch (e: Exception) {
+
+                        discoveryMessage =
+                            "Discovery failed: ${e.message ?: "Unknown error"}"
+
+                    } finally {
+
+                        isDiscovering = false
+                    }
+                }
+            }
+
             val permissionLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
             ) { granted ->
+
+                val shouldDiscover = pendingDiscovery
+
                 val host = pendingPermissionHost
+
+                pendingDiscovery = false
+
                 pendingPermissionHost = null
-                if (granted && host != null && ipAddress.trim() == host) {
-                    testConnection(host)
+
+                if (shouldDiscover) {
+
+                    if (granted) {
+
+                        findReceivers()
+
+                    } else {
+
+                        isDiscovering = false
+
+                        discoveryMessage =
+                            "Local network permission denied. Grant access and try again."
+                    }
+
                 } else {
-                    connectionStatus = if (granted) "Not checked" else "Local network permission denied"
-                    isConnecting = false
+
+                    if (
+                        granted &&
+                        host != null &&
+                        ipAddress.trim() == host
+                    ) {
+
+                        testConnection(host)
+
+                    } else {
+
+                        connectionStatus =
+                            if (granted) {
+                                "Not checked"
+                            } else {
+                                "Local network permission denied"
+                            }
+
+                        isConnecting = false
+                    }
                 }
             }
 
@@ -166,34 +299,196 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            DeskCard("CONNECTION", "Receiver Address") {
-                                Text("Enter the IPv4 address shown on the Windows Receiver.", color = c.secondary,
-                                    style = MaterialTheme.typography.bodyMedium)
-                                ReceiverAddressFields(ipAddress, !controlsBusy) { value ->
+                            DeskCard("CONNECTION", "Find Receiver") {
+                            Text(
+                                "Connect to the same local Wi-Fi or hotspot to find nearby receivers.",
+                                color = c.secondary,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+
+                            DeskButton(
+                                text = if (isDiscovering) {
+                                    "Searching..."
+                                } else {
+                                    "Find Receivers"
+                                },
+                                enabled = !controlsBusy,
+                                onClick = {
+                                    if (needsNetworkPermission()) {
+
+                                        pendingDiscovery = true
+
+                                        isDiscovering = true
+
+                                        permissionLauncher.launch(localNetworkPermission)
+
+                                    } else {
+
+                                        findReceivers()
+                                    }
+                                }
+                            )
+
+                            if (isDiscovering) {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+
+                            Text(
+                                discoveryMessage,
+                                color = c.secondary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+
+                            if (discoveredReceivers.isNotEmpty()) {
+
+                                Text(
+                                    "AVAILABLE RECEIVERS",
+                                    color = c.secondary,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+
+                                discoveredReceivers.forEach { receiver ->
+
+                                    val selected =
+                                        ipAddress == receiver.ipAddress &&
+                                        selectedReceiverName == receiver.name
+
+                                    val connected =
+                                        selected &&
+                                        connectionStatus.startsWith("Server says:")
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            selectReceiver(receiver)
+                                        },
+                                        enabled = !controlsBusy,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (connected) c.success else c.border
+                                        )
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                receiver.name,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+
+                                            Text(
+                                                receiver.endpoint,
+                                                color = c.secondary,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+
+                                            Text(
+                                                when {
+                                                    connected -> "Connected"
+                                                    selected && isConnecting -> "Connecting..."
+                                                    else -> "Tap to connect"
+                                                },
+                                                color = if (connected) {
+                                                    c.success
+                                                } else {
+                                                    c.secondary
+                                                },
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = c.border)
+
+                            TextButton(
+                                enabled = !controlsBusy,
+                                onClick = {
+                                    showAdvancedSettings = !showAdvancedSettings
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    if (showAdvancedSettings) {
+                                        "Hide Advanced Connection Settings"
+                                    } else {
+                                        "Advanced Connection Settings"
+                                    }
+                                )
+                            }
+
+                            if (showAdvancedSettings) {
+
+                                Text(
+                                    "Manually enter the IPv4 address shown on the Windows Receiver.",
+                                    color = c.secondary,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+
+                                ReceiverAddressFields(
+                                    ipAddress,
+                                    !controlsBusy
+                                ) { value ->
+
                                     ipAddress = value
+
+                                    selectedReceiverName = null
+
                                     connectionStatus = "Not checked"
+
                                     showConnectionDetails = false
                                 }
+
                                 DeskButton(
-                                    text = if (isConnecting) "Testing connection..." else "Test Connection",
+                                    text = if (isConnecting) {
+                                        "Testing connection..."
+                                    } else {
+                                        "Test Connection"
+                                    },
                                     enabled = !controlsBusy,
                                     onClick = {
+
                                         val host = ipAddress.trim()
+
                                         if (!isValidIpv4(host)) {
-                                            connectionStatus = "Enter a valid IPv4 address"
+
+                                            connectionStatus =
+                                                "Enter a valid IPv4 address"
+
                                         } else {
-                                            preferences.edit().putString("receiver_ip", host).apply()
+
+                                            preferences.edit()
+                                                .putString("receiver_ip", host)
+                                                .apply()
+
                                             if (needsNetworkPermission()) {
+
                                                 pendingPermissionHost = host
+
                                                 isConnecting = true
+
                                                 connectionStatus = "Connecting..."
-                                                permissionLauncher.launch(localNetworkPermission)
+
+                                                permissionLauncher.launch(
+                                                    localNetworkPermission
+                                                )
+
                                             } else {
+
                                                 testConnection(host)
                                             }
                                         }
                                     }
                                 )
+                            }
+
                                 val reachable = connectionStatus.startsWith("Server says:")
                                 val failed = connectionStatus.startsWith("Connection failed:") ||
                                     connectionStatus.startsWith("Receiver error:") ||
@@ -246,7 +541,11 @@ class MainActivity : ComponentActivity() {
                             DeskCard("TRANSFER", "Send Document") {
                                 DeskButton(
                                     text = if (isSending) "Sending..." else "Send Document",
-                                    enabled = validIp && selectedUri != null && selectedName != null && !controlsBusy,
+                                    enabled = validIp &&
+                                        connectionStatus.startsWith("Server says:") &&
+                                        selectedUri != null &&
+                                        selectedName != null &&
+                                        !controlsBusy,
                                     onClick = {
                                         val host = ipAddress.trim()
                                         val uriText = selectedUri
@@ -347,7 +646,7 @@ private fun BrandHeader() {
                 if (!compact) DeskPill("SENDER", HeaderWhite, PrintLinkDeepBlue)
             }
             if (compact) DeskPill("SENDER", HeaderWhite, PrintLinkDeepBlue)
-            Text("ACICSTANCE Corner · Offline Document Desk", color = HeaderWhite,
+            Text("Offline Document Transfer", color = HeaderWhite,
                 style = MaterialTheme.typography.bodyMedium)
             DeskPill("Local network only", PrintLinkDeepBlue, HeaderWhite)
         }
