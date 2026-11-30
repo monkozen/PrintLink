@@ -10,6 +10,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace PrintLink.Receiver;
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
 
     private int _verifiedCount;
     private int _failedCount;
+    private long _totalVerifiedBytes;
 
     public MainWindow()
     {
@@ -109,23 +111,36 @@ public partial class MainWindow : Window
 
     private void ApplyListeningState(bool isListening)
     {
+        var waveStoryboard = (Storyboard)FindResource("ListenerWaveStoryboard");
+
         if (isListening)
         {
+            ListenerCard.BorderBrush = (Brush)FindResource("AccentBlueBrush");
+            ListenerCard.BorderThickness = new Thickness(2);
             ListenerStatusPill.Background = (Brush)FindResource("SuccessTintBrush");
             ListenerStatusPill.BorderBrush = (Brush)FindResource("SuccessBorderBrush");
             ListenerStateText.Text = "Listening";
             ListenerStateText.Foreground = (Brush)FindResource("SuccessBrush");
             ListenerDot.Fill = (Brush)FindResource("SuccessBrush");
+            ListenerPulseRing.Visibility = Visibility.Visible;
+            waveStoryboard.Begin(this, true);
             ToggleListeningButton.Style = (Style)FindResource("DangerActionButton");
             ToggleLabelText.Text = "Stop Listening";
             ToggleIconText.Text = "\uE71A";
         }
         else
         {
-            ListenerStatusPill.Background = (Brush)FindResource("InsetBackgroundBrush");
+            ListenerCard.BorderBrush = (Brush)FindResource("CardBorderBrush");
+            ListenerCard.BorderThickness = new Thickness(1);
+            ListenerStatusPill.Background = (Brush)FindResource("CardBackgroundBrush");
             ListenerStatusPill.BorderBrush = (Brush)FindResource("CardBorderBrush");
             ListenerStateText.Text = "Idle";
             ListenerStateText.Foreground = (Brush)FindResource("TextPrimaryBrush");
+            waveStoryboard.Stop(this);
+            ListenerPulseScale.ScaleX = 1;
+            ListenerPulseScale.ScaleY = 1;
+            ListenerPulseRing.Opacity = 0;
+            ListenerPulseRing.Visibility = Visibility.Collapsed;
             ListenerDot.Fill = (Brush)FindResource("TextDimBrush");
             ToggleListeningButton.Style = (Style)FindResource("PrimaryActionButton");
             ToggleLabelText.Text = "Start Listening";
@@ -211,7 +226,11 @@ public partial class MainWindow : Window
         {
             TransferIdlePanel.Visibility = Visibility.Collapsed;
             TransferActivePanel.Visibility = Visibility.Visible;
-            LivePill.Visibility = Visibility.Visible;
+            if (LivePill.Visibility != Visibility.Visible)
+            {
+                LivePill.Visibility = Visibility.Visible;
+                ((Storyboard)FindResource("LivePillPulseStoryboard")).Begin(this, true);
+            }
 
             TransferFileNameText.Text = e.FileName;
             TransferSenderText.Text = $"Android sender · {e.SenderLabel}";
@@ -236,7 +255,9 @@ public partial class MainWindow : Window
             TransferSpeedText.Text = $"Saved in {e.DurationSeconds:0.0} sec";
 
             _verifiedCount++;
+            _totalVerifiedBytes += e.SizeBytes;
             VerifiedLegendText.Text = $"{_verifiedCount} verified";
+            TotalBytesLegendText.Text = $"{PrintLinkProtocol.FormatBytes(_totalVerifiedBytes)} received";
 
             _receivedFiles.Insert(0, new ReceivedFile
             {
@@ -280,6 +301,7 @@ public partial class MainWindow : Window
 
     private void ResetTransferPanel()
     {
+        ((Storyboard)FindResource("LivePillPulseStoryboard")).Stop(this);
         TransferActivePanel.Visibility = Visibility.Collapsed;
         TransferIdlePanel.Visibility = Visibility.Visible;
         LivePill.Visibility = Visibility.Collapsed;
@@ -293,10 +315,28 @@ public partial class MainWindow : Window
             : 0;
 
         if (trackWidth <= 0)
+        {
+            TransferProgressBar.BeginAnimation(WidthProperty, null);
+            TransferProgressBar.Width = 0;
             return;
+        }
 
-        TransferProgressBar.Width =
-            Math.Max(0, Math.Min(trackWidth, trackWidth * percent / 100.0));
+        double targetWidth = Math.Max(0, Math.Min(trackWidth, trackWidth * percent / 100.0));
+
+        if (percent <= 0)
+        {
+            TransferProgressBar.BeginAnimation(WidthProperty, null);
+            TransferProgressBar.Width = 0;
+            return;
+        }
+
+        var animation = new DoubleAnimation
+        {
+            To = targetWidth,
+            Duration = TimeSpan.FromMilliseconds(180),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        TransferProgressBar.BeginAnimation(WidthProperty, animation);
     }
 
     private static string FormatSpeed(double bytesPerSecond)

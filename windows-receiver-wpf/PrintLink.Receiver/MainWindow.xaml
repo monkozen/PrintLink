@@ -13,52 +13,77 @@
         FontFamily="Segoe UI"
         UseLayoutRounding="True">
 
+    <Window.Resources>
+        <Storyboard x:Key="ListenerWaveStoryboard" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetName="ListenerPulseRing"
+                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                             From="1.0" To="2.8" Duration="0:0:1.6">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="ListenerPulseRing"
+                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                             From="1.0" To="2.8" Duration="0:0:1.6">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="ListenerPulseRing"
+                             Storyboard.TargetProperty="Opacity"
+                             From="0.55" To="0.0" Duration="0:0:1.6">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+        </Storyboard>
+
+        <Storyboard x:Key="LivePillPulseStoryboard" RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetName="LiveDot"
+                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                             From="0.85" To="1.3" Duration="0:0:0.75" />
+            <DoubleAnimation Storyboard.TargetName="LiveDot"
+                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                             From="0.85" To="1.3" Duration="0:0:0.75" />
+            <DoubleAnimation Storyboard.TargetName="LiveDot"
+                             Storyboard.TargetProperty="Opacity"
+                             From="1.0" To="0.45" Duration="0:0:0.75" />
+        </Storyboard>
+    </Window.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="74" />
+            <RowDefinition Height="56" />
             <RowDefinition Height="*" />
             <RowDefinition Height="38" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{StaticResource HeaderBackgroundBrush}"
-                ClipToBounds="True" Padding="24,0">
+        <Border Grid.Row="0" Background="{StaticResource HeaderBackgroundBrush}" Padding="16,0">
             <Grid>
-                <Ellipse Width="220" Height="220" HorizontalAlignment="Right" VerticalAlignment="Center"
-                         Margin="0,-75,-45,0" IsHitTestVisible="False"
-                         Stroke="{StaticResource HeaderRibbonStrokeBrush}" StrokeThickness="22" />
-                <Ellipse Width="160" Height="160" HorizontalAlignment="Right" VerticalAlignment="Center"
-                         Margin="0,38,75,-95" IsHitTestVisible="False"
-                         Stroke="{StaticResource HeaderRibbonStrokeBrush}" StrokeThickness="22" />
-
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="44" Height="44" CornerRadius="14"
+                    <Border Width="36" Height="36" CornerRadius="10"
                             Background="{StaticResource CardBackgroundBrush}">
-                        <TextBlock Text="&#xE753;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                        <TextBlock Text="&#xE753;" FontFamily="Segoe MDL2 Assets" FontSize="18"
                                    Foreground="{StaticResource AccentBlueBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="PrintLink" FontSize="22" FontWeight="Black"
-                                       VerticalAlignment="Center"
-                                       Foreground="{StaticResource OnPrimaryBrush}" />
-                            <Border Background="{StaticResource CardBackgroundBrush}"
-                                    CornerRadius="10" Padding="10,2" Margin="10,0,0,0"
-                                    VerticalAlignment="Center">
-                                <TextBlock Text="RECEIVER" FontSize="14" FontWeight="Bold"
-                                           Foreground="{StaticResource AccentBlueBrush}" />
-                            </Border>
-                        </StackPanel>
-                        <TextBlock Text="ACICSTANCE Corner &#x00B7; Offline Document Desk"
-                                   FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0"
-                                   Foreground="{StaticResource HeaderSubtitleBrush}" />
+                    <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="PrintLink" FontSize="20" FontWeight="Black"
+                                   VerticalAlignment="Center"
+                                   Foreground="{StaticResource OnPrimaryBrush}" />
+                        <Border Background="{StaticResource CardBackgroundBrush}"
+                                CornerRadius="9" Padding="9,2" Margin="9,0,0,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="RECEIVER" FontSize="14" FontWeight="Bold"
+                                       Foreground="{StaticResource AccentBlueBrush}" />
+                        </Border>
                     </StackPanel>
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Border Background="{StaticResource HeaderPillBrush}"
                             BorderBrush="{StaticResource HeaderPillBorderBrush}" BorderThickness="1"
-                            CornerRadius="14" Padding="13,6" VerticalAlignment="Center">
+                            CornerRadius="13" Padding="12,5" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="14"
                                        VerticalAlignment="Center"
@@ -68,10 +93,10 @@
                                        Foreground="{StaticResource OnPrimaryBrush}" />
                         </StackPanel>
                     </Border>
-                    <Border Width="1" Background="{StaticResource HeaderDividerBrush}" Height="24"
-                            VerticalAlignment="Center" Margin="18,0" />
+                    <Border Width="1" Background="{StaticResource HeaderDividerBrush}" Height="22"
+                            VerticalAlignment="Center" Margin="16,0" />
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="ClockTimeText" FontSize="18" FontWeight="Bold"
+                        <TextBlock x:Name="ClockTimeText" FontSize="17" FontWeight="Bold"
                                    VerticalAlignment="Center" Foreground="{StaticResource OnPrimaryBrush}" />
                         <TextBlock x:Name="ClockDateText" FontSize="14" FontWeight="SemiBold" Margin="10,1,0,0"
                                    VerticalAlignment="Center" Foreground="{StaticResource HeaderSubtitleBrush}" />
@@ -80,131 +105,143 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Margin="24,18,24,16">
+        <Grid Grid.Row="1" Margin="16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="420" />
+                <ColumnDefinition Width="436" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Grid Grid.Column="0" Margin="0,0,16,0">
+            <Grid Grid.Column="0" Margin="0,0,14,0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Style="{StaticResource SolidCard}" Padding="20">
+                <Border Grid.Row="0" x:Name="ListenerCard" Style="{StaticResource SolidCard}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0">
-                            <StackPanel>
-                                <TextBlock Text="CONNECTION" Style="{StaticResource Eyebrow}" />
-                                <TextBlock Text="Listener" Style="{StaticResource CardTitle}" Margin="0,3,0,0" />
-                            </StackPanel>
-                            <Border x:Name="ListenerStatusPill" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                    Style="{StaticResource StatusPill}">
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="ListenerDot" Width="8" Height="8"
-                                             Fill="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="ListenerStateText" Text="Listening" FontSize="14"
-                                               FontWeight="SemiBold" Margin="8,0,0,0"
-                                               Foreground="{StaticResource TextPrimaryBrush}" />
-                                </StackPanel>
+                        <Border Grid.Row="0" Background="{StaticResource AccentBlueBrush}"
+                                CornerRadius="18,18,0,0" Padding="0,4,0,0">
+                            <Border Background="{StaticResource InsetBackgroundBrush}"
+                                    BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,0,0,1"
+                                    CornerRadius="14,14,0,0" Padding="20,13,20,13">
+                                <Grid>
+                                    <TextBlock Text="Listener" Style="{StaticResource CardTitle}"
+                                               VerticalAlignment="Center" />
+                                    <Border x:Name="ListenerStatusPill" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Style="{StaticResource StatusPill}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Grid Width="18" Height="18" ClipToBounds="False" VerticalAlignment="Center">
+                                                <Ellipse x:Name="ListenerPulseRing" Width="8" Height="8"
+                                                         Fill="{DynamicResource SuccessBrush}"
+                                                         Opacity="0" Visibility="Collapsed"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                         RenderTransformOrigin="0.5,0.5">
+                                                    <Ellipse.RenderTransform>
+                                                        <ScaleTransform x:Name="ListenerPulseScale" ScaleX="1" ScaleY="1" />
+                                                    </Ellipse.RenderTransform>
+                                                </Ellipse>
+                                                <Ellipse x:Name="ListenerDot" Width="8" Height="8"
+                                                         Fill="{StaticResource SuccessBrush}"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock x:Name="ListenerStateText" Text="Listening" FontSize="14"
+                                                       FontWeight="SemiBold" Margin="6,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
                             </Border>
-                        </Grid>
-
-                        <Border Grid.Row="1" Style="{StaticResource InsetPanel}" Margin="0,16,0,0" Padding="14,16">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="1" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="LOCAL IPv4" FontSize="14" FontWeight="Bold" Margin="0,0,0,6"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock x:Name="LocalIpText" Text="192.168.1.10"
-                                               Style="{StaticResource MonoValue}" />
-                                </StackPanel>
-
-                                <Border Grid.Column="1" Background="{StaticResource CardBorderBrush}" Margin="10,2" />
-
-                                <StackPanel Grid.Column="2" Margin="0,0,10,0">
-                                    <TextBlock Text="TCP PORT" FontSize="14" FontWeight="Bold" Margin="0,0,0,6"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock x:Name="PortText" Text="5050" Style="{StaticResource MonoValue}"
-                                               Foreground="{StaticResource AccentBlueBrush}" />
-                                </StackPanel>
-
-                                <Button Grid.Column="3" x:Name="CopyEndpointButton"
-                                        Style="{StaticResource SubtleActionButton}"
-                                        VerticalAlignment="Center"
-                                        Click="CopyEndpointButton_Click">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="14"
-                                                   VerticalAlignment="Center" Margin="0,0,6,0" />
-                                        <TextBlock Text="Copy" FontSize="14" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
                         </Border>
 
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="2,14,0,0">
-                            <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="14"
-                                       VerticalAlignment="Center" Foreground="{StaticResource AccentBlueBrush}" />
-                            <TextBlock Text="Campus-Print &#x00B7; Offline LAN" FontSize="14" FontWeight="SemiBold"
-                                       Margin="8,0,0,0" VerticalAlignment="Center"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
-                        </StackPanel>
+                        <StackPanel Grid.Row="1" Margin="20,14,20,18">
+                            <Border Style="{StaticResource InsetPanel}" Padding="14,13">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="1" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                        <Button Grid.Row="4" x:Name="ToggleListeningButton"
-                                Style="{StaticResource DangerActionButton}"
-                                Margin="0,12,0,0"
-                                Click="ToggleListeningButton_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="ToggleIconText" Text="&#xE71A;" FontFamily="Segoe MDL2 Assets"
-                                           FontSize="14" VerticalAlignment="Center" Margin="0,0,9,0" />
-                                <TextBlock x:Name="ToggleLabelText" Text="Stop Listening" FontSize="14"
-                                           FontWeight="Bold" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="LOCAL IPv4" Style="{StaticResource SmallLabel}"
+                                                   FontWeight="Bold" Margin="0,0,0,4" />
+                                        <TextBlock x:Name="LocalIpText" Text="192.168.1.10"
+                                                   Style="{StaticResource MonoValue}" />
+                                    </StackPanel>
+
+                                    <Border Grid.Column="1" Background="{StaticResource CardBorderBrush}" Margin="10,2" />
+
+                                    <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                                        <TextBlock Text="TCP PORT" Style="{StaticResource SmallLabel}"
+                                                   FontWeight="Bold" Margin="0,0,0,4" />
+                                        <TextBlock x:Name="PortText" Text="5050" Style="{StaticResource MonoValue}"
+                                                   Foreground="{StaticResource AccentBlueBrush}" />
+                                    </StackPanel>
+
+                                    <Button Grid.Column="3" x:Name="CopyEndpointButton"
+                                            Style="{StaticResource SubtleActionButton}"
+                                            VerticalAlignment="Center"
+                                            Click="CopyEndpointButton_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                                       VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBlock Text="Copy" FontSize="14" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <Button x:Name="ToggleListeningButton"
+                                    Style="{StaticResource PrimaryActionButton}"
+                                    Margin="0,14,0,0"
+                                    Click="ToggleListeningButton_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="ToggleIconText" Text="&#xE768;" FontFamily="Segoe MDL2 Assets"
+                                               FontSize="14" VerticalAlignment="Center" Margin="0,0,9,0" />
+                                    <TextBlock x:Name="ToggleLabelText" Text="Start Listening" FontSize="14"
+                                               FontWeight="Bold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="1" Style="{StaticResource SolidCard}" Padding="20" Margin="0,16,0,0">
+                <Border Grid.Row="1" Style="{StaticResource SolidCard}" Padding="20,16"
+                        Margin="0,14,0,0" VerticalAlignment="Top">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0">
-                            <StackPanel>
-                                <TextBlock Text="DESTINATION" Style="{StaticResource Eyebrow}" />
-                                <TextBlock Text="Save Folder" Style="{StaticResource CardTitle}" Margin="0,3,0,0" />
-                            </StackPanel>
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Top"
-                                    Width="40" Height="40" Style="{StaticResource IconBadge}" CornerRadius="12">
-                                <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="18"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           Foreground="{StaticResource AccentBlueBrush}" />
+                            <TextBlock Text="Save Folder" Style="{StaticResource CardTitle}"
+                                       VerticalAlignment="Center" />
+                            <Border Style="{StaticResource InfoPill}" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center" Padding="10,5">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                               VerticalAlignment="Center" Margin="0,0,7,0"
+                                               Foreground="{StaticResource AccentBlueBrush}" />
+                                    <TextBlock x:Name="AllowedTypesText"
+                                               Text="PDF, DOCX &#x00B7; Max 10 MB" FontSize="14"
+                                               FontWeight="SemiBold" VerticalAlignment="Center"
+                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                </StackPanel>
                             </Border>
                         </Grid>
 
                         <TextBlock Grid.Row="1" Text="LOCAL PATH" Style="{StaticResource SmallLabel}"
-                                   Margin="0,14,0,6" />
+                                   Margin="0,12,0,6" />
 
                         <Border Grid.Row="2" Height="42" Style="{StaticResource InsetPanel}" Padding="12,0">
                             <Grid>
@@ -222,81 +259,71 @@
                             </Grid>
                         </Border>
 
-                        <Grid Grid.Row="3" Margin="0,12,0,0">
-                            <TextBlock Text="Locked while listening" FontSize="14" VerticalAlignment="Center"
-                                       Foreground="{StaticResource TextMutedBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button x:Name="BrowseButton" Content="Browse"
-                                        Style="{StaticResource SecondaryActionButton}"
-                                        Click="BrowseButton_Click" />
-                                <Button x:Name="OpenFolderButton" Content="Open"
-                                        Margin="8,0,0,0"
-                                        Style="{StaticResource SecondaryActionButton}"
-                                        Click="OpenFolderButton_Click" />
-                            </StackPanel>
-                        </Grid>
-
-                        <Border Grid.Row="5" Style="{StaticResource InfoPill}" HorizontalAlignment="Left"
-                                Margin="0,12,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="14"
-                                           VerticalAlignment="Center" Margin="0,0,8,0"
-                                           Foreground="{StaticResource AccentBlueBrush}" />
-                                <TextBlock x:Name="AllowedTypesText"
-                                           Text="PDF &amp; DOCX &#x00B7; 10 MB maximum" FontSize="14"
-                                           FontWeight="SemiBold" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right"
+                                    Margin="0,12,0,0">
+                            <Button x:Name="BrowseButton" Content="Browse"
+                                    Style="{StaticResource SecondaryActionButton}"
+                                    Click="BrowseButton_Click" />
+                            <Button x:Name="OpenFolderButton" Content="Open"
+                                    Margin="8,0,0,0"
+                                    Style="{StaticResource SecondaryActionButton}"
+                                    Click="OpenFolderButton_Click" />
+                        </StackPanel>
                     </Grid>
                 </Border>
             </Grid>
 
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="242" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Style="{StaticResource SolidCard}" Padding="20">
+                <Border Grid.Row="0" Style="{StaticResource SolidCard}" Padding="20,16"
+                        VerticalAlignment="Top">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0">
-                            <StackPanel>
-                                <TextBlock Text="INCOMING QUEUE" Style="{StaticResource Eyebrow}" />
-                                <TextBlock Text="Active Transfer" Style="{StaticResource CardTitle}" Margin="0,3,0,0" />
-                            </StackPanel>
+                            <TextBlock Text="Active Transfer" Style="{StaticResource CardTitle}"
+                                       VerticalAlignment="Center" />
                             <Border x:Name="LivePill" Visibility="Collapsed"
                                     HorizontalAlignment="Right" VerticalAlignment="Center"
                                     Style="{StaticResource StatusPill}">
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse Width="8" Height="8" Fill="{StaticResource AccentBlueBrush}"
-                                             VerticalAlignment="Center" />
-                                    <TextBlock Text="LIVE" FontSize="14" FontWeight="Bold" Margin="7,0,0,0"
+                                    <Ellipse x:Name="LiveDot" Width="8" Height="8"
+                                             Fill="{StaticResource AccentBlueBrush}"
+                                             VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                        <Ellipse.RenderTransform>
+                                            <ScaleTransform ScaleX="1" ScaleY="1" />
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
+                                    <TextBlock Text="LIVE" FontSize="14" FontWeight="Bold" Margin="8,0,0,0"
                                                Foreground="{StaticResource AccentBlueBrush}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
 
                         <Grid Grid.Row="1">
-                            <StackPanel x:Name="TransferIdlePanel"
-                                        HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Border Width="48" Height="48" Style="{StaticResource IconBadge}"
-                                        HorizontalAlignment="Center">
-                                    <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                            <StackPanel x:Name="TransferIdlePanel" Orientation="Horizontal"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        Margin="0,12,0,2">
+                                <Border Width="36" Height="36" Style="{StaticResource IconBadge}"
+                                        CornerRadius="10" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="18"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                                Foreground="{StaticResource AccentBlueBrush}" />
                                 </Border>
-                                <TextBlock Text="Waiting for files..." FontSize="16" FontWeight="Bold"
-                                           HorizontalAlignment="Center" Margin="0,12,0,0"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Text="Ready for a nearby Android sender" FontSize="14"
-                                           HorizontalAlignment="Center" Margin="0,4,0,0"
-                                           Foreground="{StaticResource TextMutedBrush}" />
+                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="No active transfer" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="Ready to receive from Android on port 5050"
+                                               FontSize="14" Margin="0,2,0,0"
+                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                </StackPanel>
                             </StackPanel>
 
                             <Grid x:Name="TransferActivePanel" Visibility="Collapsed">
@@ -368,48 +395,79 @@
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="1" Style="{StaticResource SolidCard}" Margin="0,16,0,0">
+                <Border Grid.Row="1" Style="{StaticResource SolidCard}" Margin="0,14,0,0">
                     <Grid>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
                         <Border Grid.Row="0" Padding="20,14,20,12"
                                 BorderThickness="0,0,0,1" BorderBrush="{StaticResource CardBorderBrush}">
-                            <Grid>
-                                <StackPanel>
-                                    <TextBlock Text="TODAY'S ACTIVITY" Style="{StaticResource Eyebrow}" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                        <TextBlock Text="Received Files" Style="{StaticResource CardTitle}" />
-                                        <Border Background="{StaticResource InsetBackgroundBrush}"
-                                                BorderBrush="{StaticResource CardBorderBrush}"
-                                                BorderThickness="1" CornerRadius="8" Padding="9,2"
-                                                Margin="10,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock x:Name="ReceivedCountText" Text="0" FontSize="14"
-                                                       FontWeight="Bold"
-                                                       Foreground="{StaticResource AccentBlueBrush}" />
-                                        </Border>
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                            VerticalAlignment="Center">
-                                    <Ellipse Width="7" Height="7" Fill="{StaticResource SuccessBrush}"
-                                             VerticalAlignment="Center" />
-                                    <TextBlock x:Name="VerifiedLegendText" Text="0 verified" FontSize="14"
-                                               FontWeight="SemiBold" Margin="6,0,14,0" VerticalAlignment="Center"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <Ellipse Width="7" Height="7" Fill="{StaticResource DangerSoftBrush}"
-                                             VerticalAlignment="Center" />
-                                    <TextBlock x:Name="FailedLegendText" Text="0 failed" FontSize="14"
-                                               FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
-                                </StackPanel>
-                            </Grid>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Received Files" Style="{StaticResource CardTitle}" />
+                                <Border Background="{StaticResource InsetBackgroundBrush}"
+                                        BorderBrush="{StaticResource CardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="9,2"
+                                        Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="ReceivedCountText" Text="0" FontSize="14"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource AccentBlueBrush}" />
+                                </Border>
+                            </StackPanel>
                         </Border>
 
-                        <DataGrid Grid.Row="1" x:Name="ReceivedFilesGrid"
+                        <Grid Grid.Row="1" Margin="20,12,20,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Background="{StaticResource SuccessTintBrush}"
+                                    BorderBrush="{StaticResource SuccessBorderBrush}" BorderThickness="1"
+                                    CornerRadius="12" Padding="12,8">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                               FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Foreground="{StaticResource SuccessBrush}" />
+                                    <TextBlock x:Name="VerifiedLegendText" Text="0 verified" FontSize="14"
+                                               FontWeight="Bold" VerticalAlignment="Center"
+                                               Foreground="{StaticResource SuccessBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" Background="{StaticResource DangerTintBrush}"
+                                    BorderBrush="{StaticResource DangerBorderBrush}" BorderThickness="1"
+                                    CornerRadius="12" Padding="12,8">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                               VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Foreground="{StaticResource DangerBrush}" />
+                                    <TextBlock x:Name="FailedLegendText" Text="0 failed" FontSize="14"
+                                               FontWeight="Bold" VerticalAlignment="Center"
+                                               Foreground="{StaticResource DangerBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="4" Background="{StaticResource InsetBackgroundBrush}"
+                                    BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
+                                    CornerRadius="12" Padding="12,8">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                               VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Foreground="{StaticResource AccentBlueBrush}" />
+                                    <TextBlock x:Name="TotalBytesLegendText" Text="0.0 MB received"
+                                               FontSize="14" FontWeight="Bold" VerticalAlignment="Center"
+                                               Foreground="{StaticResource AccentBlueBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <DataGrid Grid.Row="2" x:Name="ReceivedFilesGrid"
                                   AutoGenerateColumns="False"
                                   Background="{StaticResource CardBackgroundBrush}"
                                   BorderThickness="0"
@@ -427,7 +485,7 @@
                                   ColumnHeaderStyle="{StaticResource SolidDataGridHeader}"
                                   CellStyle="{StaticResource SolidDataGridCell}"
                                   RowStyle="{StaticResource SolidDataGridRow}"
-                                  Margin="20,6,20,12">
+                                  Margin="20,4,20,12">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Header="FILE NAME" Width="26*">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -522,7 +580,7 @@
                             </DataGrid.Columns>
                         </DataGrid>
 
-                        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Margin="0,36,0,0" IsHitTestVisible="False">
                             <StackPanel.Style>
                                 <Style TargetType="StackPanel">
@@ -543,9 +601,6 @@
                             <TextBlock Text="No documents received yet" FontSize="16" FontWeight="Bold"
                                        HorizontalAlignment="Center" Margin="0,12,0,0"
                                        Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Verified PDF and DOCX files will appear here" FontSize="14"
-                                       HorizontalAlignment="Center" Margin="0,4,0,0"
-                                       Foreground="{StaticResource TextMutedBrush}" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -553,7 +608,7 @@
         </Grid>
 
         <Border Grid.Row="2" Background="{StaticResource FooterBackgroundBrush}"
-                BorderThickness="0,1,0,0" BorderBrush="{StaticResource CardBorderBrush}" Padding="24,0">
+                BorderThickness="0,1,0,0" BorderBrush="{StaticResource CardBorderBrush}" Padding="16,0">
             <Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Ellipse Width="7" Height="7" Fill="{StaticResource SuccessBrush}" VerticalAlignment="Center" />

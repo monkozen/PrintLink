@@ -20,27 +20,33 @@
     <SolidColorBrush x:Key="SuccessBorderBrush" Color="#FFA6F4C5" />
     <SolidColorBrush x:Key="DangerBrush" Color="#FFD92D20" />
     <SolidColorBrush x:Key="DangerTintBrush" Color="#FFFEF3F2" />
+    <SolidColorBrush x:Key="DangerBorderBrush" Color="#FFFECDCA" />
     <SolidColorBrush x:Key="DangerSoftBrush" Color="#FFF04438" />
 
     <LinearGradientBrush x:Key="HeaderBackgroundBrush" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#FF123CBD" Offset="0" />
-        <GradientStop Color="#FF1768FF" Offset="0.5" />
-        <GradientStop Color="#FF0A95FF" Offset="1" />
+        <GradientStop Color="#FF1768FF" Offset="1" />
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="HeaderRibbonStrokeBrush" Color="#24FFFFFF" />
     <SolidColorBrush x:Key="HeaderPillBrush" Color="#FF124EB8" />
     <SolidColorBrush x:Key="HeaderPillBorderBrush" Color="#FF3C7EFF" />
     <SolidColorBrush x:Key="HeaderDividerBrush" Color="#FF5DAEFF" />
 
-    <SolidColorBrush x:Key="PrimaryButtonBrush" Color="#FF1768FF" />
-    <SolidColorBrush x:Key="PrimaryButtonHoverBrush" Color="#FF1254D6" />
-    <SolidColorBrush x:Key="PrimaryButtonPressedBrush" Color="#FF0E44B0" />
-    <SolidColorBrush x:Key="DangerButtonBrush" Color="#FFD92D20" />
-    <SolidColorBrush x:Key="DangerButtonHoverBrush" Color="#FFB42318" />
-    <SolidColorBrush x:Key="DangerButtonPressedBrush" Color="#FF912018" />
-    <SolidColorBrush x:Key="SecondaryButtonBrush" Color="#FFEEF4FF" />
-    <SolidColorBrush x:Key="SecondaryButtonHoverBrush" Color="#FFE2ECFF" />
-    <SolidColorBrush x:Key="SecondaryButtonPressedBrush" Color="#FFD6E4FA" />
+    <Color x:Key="PrimaryButtonColor">#FF1768FF</Color>
+    <Color x:Key="PrimaryButtonHoverColor">#FF1254D6</Color>
+    <Color x:Key="PrimaryButtonPressedColor">#FF0E44B0</Color>
+    <Color x:Key="DangerButtonColor">#FFD92D20</Color>
+    <Color x:Key="DangerButtonHoverColor">#FFB42318</Color>
+    <Color x:Key="DangerButtonPressedColor">#FF912018</Color>
+    <Color x:Key="SecondaryButtonColor">#FFEEF4FF</Color>
+    <Color x:Key="SecondaryButtonHoverColor">#FFE2ECFF</Color>
+    <Color x:Key="SecondaryButtonPressedColor">#FFD6E4FA</Color>
+    <Color x:Key="SubtleButtonColor">#FFFFFFFF</Color>
+    <Color x:Key="SubtleButtonHoverColor">#FFE2ECFF</Color>
+    <Color x:Key="SubtleButtonPressedColor">#FFD6E4FA</Color>
+
+    <SolidColorBrush x:Key="PrimaryButtonBrush" Color="{StaticResource PrimaryButtonColor}" />
+    <SolidColorBrush x:Key="DangerButtonBrush" Color="{StaticResource DangerButtonColor}" />
+    <SolidColorBrush x:Key="SecondaryButtonBrush" Color="{StaticResource SecondaryButtonColor}" />
 
     <SolidColorBrush x:Key="ProgressTrackBrush" Color="#FFE2ECFF" />
     <LinearGradientBrush x:Key="ProgressFillBrush" StartPoint="0,0" EndPoint="1,0">
@@ -49,6 +55,7 @@
     </LinearGradientBrush>
 
     <SolidColorBrush x:Key="DataGridHeaderBrush" Color="#FFF9FBFF" />
+    <SolidColorBrush x:Key="StepCardBackgroundBrush" Color="#FFF9FBFF" />
     <SolidColorBrush x:Key="DataGridRowBrush" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="DataGridRowHoverBrush" Color="#FFF2F7FF" />
     <SolidColorBrush x:Key="DataGridRowDividerBrush" Color="#FFE4EEFC" />
@@ -76,7 +83,7 @@
 
     <Style x:Key="MonoValue" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Consolas" />
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="19" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
     </Style>
@@ -94,6 +101,21 @@
         <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
+    </Style>
+
+    <Style x:Key="StepCard" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource StepCardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="14,12" />
+    </Style>
+
+    <Style x:Key="StepBadge" TargetType="Border">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="CornerRadius" Value="13" />
+        <Setter Property="Background" Value="{StaticResource AccentBlueBrush}" />
     </Style>
 
     <Style x:Key="StatusPill" TargetType="Border">
@@ -126,22 +148,77 @@
         <Setter Property="Foreground" Value="{StaticResource OnPrimaryBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Chrome" CornerRadius="12"
-                            Background="{StaticResource PrimaryButtonBrush}"
-                            BorderBrush="{StaticResource PrimaryButtonBrush}" BorderThickness="1">
+                    <Border x:Name="Chrome" CornerRadius="12" BorderThickness="1" RenderTransformOrigin="0.5,0.5">
+                        <Border.Background>
+                            <SolidColorBrush Color="{StaticResource PrimaryButtonColor}" />
+                        </Border.Background>
+                        <Border.BorderBrush>
+                            <SolidColorBrush Color="{StaticResource PrimaryButtonColor}" />
+                        </Border.BorderBrush>
+                        <Border.RenderTransform>
+                            <ScaleTransform ScaleX="1" ScaleY="1" />
+                        </Border.RenderTransform>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource PrimaryButtonHoverBrush}" />
-                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource PrimaryButtonHoverBrush}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource PrimaryButtonHoverColor}" Duration="0:0:0.15" />
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                                        To="{StaticResource PrimaryButtonHoverColor}" Duration="0:0:0.15" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource PrimaryButtonColor}" Duration="0:0:0.15" />
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                                        To="{StaticResource PrimaryButtonColor}" Duration="0:0:0.15" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource PrimaryButtonPressedBrush}" />
-                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource PrimaryButtonPressedBrush}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource PrimaryButtonPressedColor}" Duration="0:0:0.08" />
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="0.985" Duration="0:0:0.08" />
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="0.985" Duration="0:0:0.08" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="1" Duration="0:0:0.12" />
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="1" Duration="0:0:0.12" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Chrome" Property="Background" Value="{StaticResource InsetBackgroundBrush}" />
@@ -159,19 +236,73 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Chrome" CornerRadius="12"
-                            Background="{StaticResource DangerButtonBrush}"
-                            BorderBrush="{StaticResource DangerButtonBrush}" BorderThickness="1">
+                    <Border x:Name="Chrome" CornerRadius="12" BorderThickness="1" RenderTransformOrigin="0.5,0.5">
+                        <Border.Background>
+                            <SolidColorBrush Color="{StaticResource DangerButtonColor}" />
+                        </Border.Background>
+                        <Border.BorderBrush>
+                            <SolidColorBrush Color="{StaticResource DangerButtonColor}" />
+                        </Border.BorderBrush>
+                        <Border.RenderTransform>
+                            <ScaleTransform ScaleX="1" ScaleY="1" />
+                        </Border.RenderTransform>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource DangerButtonHoverBrush}" />
-                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource DangerButtonHoverBrush}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource DangerButtonHoverColor}" Duration="0:0:0.15" />
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                                        To="{StaticResource DangerButtonHoverColor}" Duration="0:0:0.15" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource DangerButtonColor}" Duration="0:0:0.15" />
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                                        To="{StaticResource DangerButtonColor}" Duration="0:0:0.15" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource DangerButtonPressedBrush}" />
-                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource DangerButtonPressedBrush}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource DangerButtonPressedColor}" Duration="0:0:0.08" />
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="0.985" Duration="0:0:0.08" />
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="0.985" Duration="0:0:0.08" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="1" Duration="0:0:0.12" />
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="1" Duration="0:0:0.12" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Chrome" Property="Background" Value="{StaticResource InsetBackgroundBrush}" />
@@ -196,17 +327,65 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Chrome" CornerRadius="10"
-                            Background="{StaticResource SecondaryButtonBrush}"
                             BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
-                            Padding="{TemplateBinding Padding}">
+                            Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+                        <Border.Background>
+                            <SolidColorBrush Color="{StaticResource SecondaryButtonColor}" />
+                        </Border.Background>
+                        <Border.RenderTransform>
+                            <ScaleTransform ScaleX="1" ScaleY="1" />
+                        </Border.RenderTransform>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource SecondaryButtonHoverBrush}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource SecondaryButtonHoverColor}" Duration="0:0:0.14" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource SecondaryButtonColor}" Duration="0:0:0.14" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource SecondaryButtonPressedBrush}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource SecondaryButtonPressedColor}" Duration="0:0:0.08" />
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="0.97" Duration="0:0:0.08" />
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="0.97" Duration="0:0:0.08" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="1" Duration="0:0:0.12" />
+                                        <DoubleAnimation Storyboard.TargetName="Chrome"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="1" Duration="0:0:0.12" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Chrome" Property="Background" Value="{StaticResource DataGridHeaderBrush}" />
@@ -230,17 +409,53 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Chrome" CornerRadius="8"
-                            Background="{StaticResource CardBackgroundBrush}"
                             BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
                             Padding="{TemplateBinding Padding}">
+                        <Border.Background>
+                            <SolidColorBrush Color="{StaticResource SubtleButtonColor}" />
+                        </Border.Background>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource SecondaryButtonHoverBrush}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource SubtleButtonHoverColor}" Duration="0:0:0.14" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource SubtleButtonColor}" Duration="0:0:0.14" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource SecondaryButtonPressedBrush}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource SubtleButtonPressedColor}" Duration="0:0:0.08" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="Chrome"
+                                                        Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                        To="{StaticResource SubtleButtonHoverColor}" Duration="0:0:0.12" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
