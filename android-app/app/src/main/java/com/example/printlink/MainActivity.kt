@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
             }
 
             var discoveryMessage by remember {
-                mutableStateOf("Find a receiver on your local Wi-Fi network.")
+                mutableStateOf("No receiver selected.")
             }
 
             var discoveredReceivers by remember {
@@ -301,7 +301,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             DeskCard("CONNECTION", "Find Receiver") {
                             Text(
-                                "Find available PrintLink receivers on your local Wi-Fi network.",
+                                "Connect to the same local Wi-Fi or hotspot to find nearby receivers.",
                                 color = c.secondary,
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -359,11 +359,6 @@ class MainActivity : ComponentActivity() {
                                         selected &&
                                         connectionStatus.startsWith("Server says:")
 
-                                    val duplicateName =
-                                        discoveredReceivers.count {
-                                            it.name == receiver.name
-                                        } > 1
-
                                     OutlinedButton(
                                         onClick = {
                                             selectReceiver(receiver)
@@ -378,16 +373,19 @@ class MainActivity : ComponentActivity() {
                                             if (connected) c.success else c.border
                                         )
                                     ) {
-
                                         Column(
                                             modifier = Modifier.fillMaxWidth(),
-                                            verticalArrangement =
-                                                Arrangement.spacedBy(4.dp)
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-
                                             Text(
                                                 receiver.name,
                                                 fontWeight = FontWeight.SemiBold
+                                            )
+
+                                            Text(
+                                                receiver.endpoint,
+                                                color = c.secondary,
+                                                style = MaterialTheme.typography.bodySmall
                                             )
 
                                             Text(
@@ -403,14 +401,6 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 style = MaterialTheme.typography.bodySmall
                                             )
-
-                                            if (duplicateName) {
-                                                Text(
-                                                    receiver.endpoint,
-                                                    color = c.secondary,
-                                                    style = MaterialTheme.typography.bodySmall
-                                                )
-                                            }
                                         }
                                     }
                                 }
@@ -656,7 +646,7 @@ private fun BrandHeader() {
                 if (!compact) DeskPill("SENDER", HeaderWhite, PrintLinkDeepBlue)
             }
             if (compact) DeskPill("SENDER", HeaderWhite, PrintLinkDeepBlue)
-            Text("ACICSTANCE Corner · Offline Document Desk", color = HeaderWhite,
+            Text("Offline Document Transfer", color = HeaderWhite,
                 style = MaterialTheme.typography.bodyMedium)
             DeskPill("Local network only", PrintLinkDeepBlue, HeaderWhite)
         }
