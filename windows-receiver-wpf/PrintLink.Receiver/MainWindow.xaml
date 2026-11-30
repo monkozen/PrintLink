@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="PrintLink Receiver"
+        Icon="Assets/PrintLink.ico"
         Width="1280" Height="830"
         MinWidth="1080" MinHeight="720"
         WindowStartupLocation="CenterScreen"
