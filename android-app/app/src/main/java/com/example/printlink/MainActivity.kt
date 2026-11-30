@@ -10,24 +10,38 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import com.example.printlink.ui.theme.PrintLinkTheme
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.printlink.ui.theme.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -37,749 +51,473 @@ import java.net.Socket
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-
-    private val localNetworkPermission =
-        "android.permission.ACCESS_LOCAL_NETWORK"
-
+    private val localNetworkPermission = "android.permission.ACCESS_LOCAL_NETWORK"
     private val maxFileSize = 10_000_000L
+    private val preferences by lazy { getSharedPreferences("printlink_settings", MODE_PRIVATE) }
+
+    private fun needsNetworkPermission(): Boolean =
+        Build.VERSION.SDK_INT >= 37 && applicationInfo.targetSdkVersion >= 37 &&
+            checkSelfPermission(localNetworkPermission) != PackageManager.PERMISSION_GRANTED
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
-            val isDarkTheme = isSystemInDarkTheme()
-
-            val successColor = if (isDarkTheme) {
-                Color(0xFF45ED9D)
-            } else {
-                Color(0xFF237A4B)
+            val dark = isSystemInDarkTheme()
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
             }
-
-            val warningColor = if (isDarkTheme) {
-                Color(0xFFFFD27A)
-            } else {
-                Color(0xFF946200)
-            }
-
             var ipAddress by rememberSaveable {
-                mutableStateOf("")
+                mutableStateOf(preferences.getString("receiver_ip", "").orEmpty())
             }
+            var connectionStatus by rememberSaveable { mutableStateOf("Not checked") }
+            var pendingPermissionHost by rememberSaveable { mutableStateOf<String?>(null) }
+            var isConnecting by remember { mutableStateOf(pendingPermissionHost != null) }
+            var selectedUri by rememberSaveable { mutableStateOf<String?>(null) }
+            var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
+            var selectedSize by rememberSaveable { mutableStateOf<Long?>(null) }
+            var showConnectionDetails by rememberSaveable { mutableStateOf(false) }
 
-            var connectionStatus by rememberSaveable {
-                mutableStateOf("Not connected")
-            }
-
-            var isConnecting by remember {
-                mutableStateOf(false)
-            }
-
-            var selectedUri by rememberSaveable {
-                mutableStateOf<String?>(null)
-            }
-
-            var selectedName by rememberSaveable {
-                mutableStateOf<String?>(null)
-            }
-
-            var selectedSize by rememberSaveable {
-                mutableStateOf<Long?>(null)
-            }
-
-            // Activity-scoped ViewModel survives rotation and owns the active transfer.
+            // Keep the same activity-scoped ViewModel and transfer state contract.
             val transferVm: TransferViewModel = viewModel()
             val transferState by transferVm.uiState.collectAsStateWithLifecycle()
-            val fileStatus = transferState.status
             val isSending = transferState.isSending
-            val transferProgress = transferState.progress
+            val validIp = isValidIpv4(ipAddress.trim())
+            val controlsBusy = isSending || isConnecting
 
-            val permissionLauncher =
-                rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission()
-                ) { granted ->
-                    if (granted) {
-                        connectToReceiver(ipAddress.trim()) {
-                            connectionStatus = it
-                            isConnecting = false
-                        }
-                    } else {
-                        connectionStatus =
-                            "Local network permission denied"
-                        isConnecting = false
-                    }
+            // A connection check is short-lived and independent of a document upload.
+            // If rotation cancels a check, show Not checked rather than stale Connecting.
+            LaunchedEffect(Unit) {
+                if (!isConnecting && connectionStatus == "Connecting...") {
+                    connectionStatus = "Not checked"
                 }
+            }
 
-            val documentPicker =
-                rememberLauncherForActivityResult(
-                    ActivityResultContracts.OpenDocument()
-                ) { uri: Uri? ->
+            fun testConnection(host: String) {
+                isConnecting = true
+                connectionStatus = "Connecting..."
+                showConnectionDetails = false
+                lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) { pingReceiver(host) }
+                    connectionStatus = if (ipAddress.trim() == host) result else "Not checked"
+                    isConnecting = false
+                }
+            }
 
-                    if (uri != null) {
+            val permissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                val host = pendingPermissionHost
+                pendingPermissionHost = null
+                if (granted && host != null && ipAddress.trim() == host) {
+                    testConnection(host)
+                } else {
+                    connectionStatus = if (granted) "Not checked" else "Local network permission denied"
+                    isConnecting = false
+                }
+            }
 
-                        // Clear the previous transferable document.
-                        selectedUri = null
-                        selectedName = null
-                        selectedSize = null
-                        transferVm.beginDocumentSelection()
-
-                        try {
-                            val (name, size) = getDocumentInfo(uri)
-
-                            // Display the newly selected document,
-                            // including when it is rejected.
-                            selectedName = name
-                            selectedSize = size
-
-                            val allowedType =
-                                name.endsWith(".pdf", true) ||
-                                        name.endsWith(".docx", true)
-
-                            when {
-                                !allowedType -> {
-                                    transferVm.setStatus("Only PDF and DOCX are allowed")
-                                }
-
-                                size != null && size > maxFileSize -> {
-                                    transferVm.setStatus("File exceeds the 10 MB limit")
-                                }
-
-                                size == 0L -> {
-                                    transferVm.setStatus("File is empty")
-                                }
-
-                                name.toByteArray(Charsets.UTF_8).size !in 1..200 -> {
-                                    transferVm.setStatus("Filename is too long")
-                                }
-
-                                else -> {
-                                    contentResolver
-                                        .takePersistableUriPermission(
-                                            uri,
-                                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                        )
-
-                                    // Store only valid documents
-                                    // as transferable selections.
-                                    selectedUri = uri.toString()
-
-                                    transferVm.setStatus(
-                                        if (size == null)
-                                            "Selected; size will be checked before sending"
-                                        else
-                                            "Document ready for transfer"
-                                    )
-                                }
+            val documentPicker = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri: Uri? ->
+                if (uri != null && !transferVm.uiState.value.isSending) {
+                    selectedUri = null
+                    selectedName = null
+                    selectedSize = null
+                    transferVm.beginDocumentSelection()
+                    try {
+                        val (name, size) = getDocumentInfo(uri)
+                        selectedName = name
+                        selectedSize = size
+                        val allowed = name.endsWith(".pdf", true) || name.endsWith(".docx", true)
+                        when {
+                            !allowed -> transferVm.setStatus("Only PDF and DOCX are allowed")
+                            size != null && size > maxFileSize -> transferVm.setStatus("File exceeds the 10 MB limit")
+                            size == 0L -> transferVm.setStatus("File is empty")
+                            name.toByteArray(Charsets.UTF_8).size !in 1..200 ->
+                                transferVm.setStatus("Filename is too long")
+                            else -> {
+                                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                selectedUri = uri.toString()
+                                transferVm.setStatus(if (size == null)
+                                    "Selected; size will be checked before sending" else "Document ready for transfer")
                             }
-                        } catch (e: Exception) {
-                            selectedUri = null
-                            transferVm.setStatus(
-                                "Unable to open file: ${e.message}"
-                            )
                         }
+                    } catch (e: Exception) {
+                        selectedUri = null
+                        transferVm.setStatus("Unable to open file: ${e.message ?: e.javaClass.simpleName}")
                     }
                 }
+            }
 
-            PrintLinkTheme {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    verticalArrangement =
-                        Arrangement.spacedBy(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            PrintLinkTheme(darkTheme = dark) {
+                val c = LocalDeskColors.current
+                Surface(modifier = Modifier.fillMaxSize(), color = c.canvas, contentColor = c.ink) {
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .imePadding()
+                            .verticalScroll(rememberScrollState())
                     ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary,
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = "PL",
-                                modifier = Modifier.padding(
-                                    horizontal = 12.dp,
-                                    vertical = 10.dp
-                                ),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        Text(
-                            text = "PrintLink",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(50.dp)
-                        ) {
-                            Text(
-                                text = "SENDER",
-                                modifier = Modifier.padding(
-                                    horizontal = 10.dp,
-                                    vertical = 6.dp
-                                ),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "Offline Android-to-Windows File Sharing",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                        BrandHeader()
                         Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Text(
-                                text = "Windows Receiver",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            Text(
-                                text = "Enter the local IP address of the Windows computer.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            OutlinedTextField(
-                                value = ipAddress,
-                                onValueChange = {
-                                    ipAddress = it
+                            DeskCard("CONNECTION", "Receiver Address") {
+                                Text("Enter the IPv4 address shown on the Windows Receiver.", color = c.secondary,
+                                    style = MaterialTheme.typography.bodyMedium)
+                                ReceiverAddressFields(ipAddress, !controlsBusy) { value ->
+                                    ipAddress = value
                                     connectionStatus = "Not checked"
-                                },
-                                label = {
-                                    Text("Windows Receiver IP")
-                                },
-                                placeholder = {
-                                    Text("192.168.1.105")
-                                },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Button(
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = !isConnecting,
-                                onClick = {
-                                    val host = ipAddress.trim()
-
-                                    if (host.isEmpty()) {
-                                        connectionStatus =
-                                            "Please enter an IP address"
-                                    } else {
-                                        isConnecting = true
-                                        connectionStatus = "Connecting..."
-
-                                        val needsPermission =
-                                            Build.VERSION.SDK_INT >= 37 &&
-                                                    applicationInfo.targetSdkVersion >= 37
-
-                                        if (
-                                            needsPermission &&
-                                            checkSelfPermission(
-                                                localNetworkPermission
-                                            ) != PackageManager.PERMISSION_GRANTED
-                                        ) {
-                                            permissionLauncher.launch(
-                                                localNetworkPermission
-                                            )
+                                    showConnectionDetails = false
+                                }
+                                DeskButton(
+                                    text = if (isConnecting) "Testing connection..." else "Test Connection",
+                                    enabled = !controlsBusy,
+                                    onClick = {
+                                        val host = ipAddress.trim()
+                                        if (!isValidIpv4(host)) {
+                                            connectionStatus = "Enter a valid IPv4 address"
                                         } else {
-                                            connectToReceiver(host) {
-                                                connectionStatus = it
-                                                isConnecting = false
+                                            preferences.edit().putString("receiver_ip", host).apply()
+                                            if (needsNetworkPermission()) {
+                                                pendingPermissionHost = host
+                                                isConnecting = true
+                                                connectionStatus = "Connecting..."
+                                                permissionLauncher.launch(localNetworkPermission)
+                                            } else {
+                                                testConnection(host)
                                             }
                                         }
                                     }
+                                )
+                                val reachable = connectionStatus.startsWith("Server says:")
+                                val failed = connectionStatus.startsWith("Connection failed:") ||
+                                    connectionStatus.startsWith("Receiver error:") ||
+                                    connectionStatus == "Local network permission denied"
+                                val invalid = connectionStatus == "Enter a valid IPv4 address"
+                                val title = when {
+                                    reachable -> "Receiver reachable"
+                                    connectionStatus == "Local network permission denied" -> "Local network permission denied"
+                                    failed -> "Receiver unreachable"
+                                    connectionStatus == "Connecting..." -> "Checking receiver..."
+                                    connectionStatus == "Not connected" || connectionStatus == "Not checked" -> "Receiver not checked"
+                                    else -> connectionStatus
                                 }
-                            ) {
-                                Text(
-                                    if (isConnecting) "Connecting..."
-                                    else "Connect to Receiver"
+                                StatusPanel(
+                                    title = title,
+                                    details = when {
+                                        reachable -> "Last connection check successful"
+                                        connectionStatus == "Local network permission denied" -> "Grant local network access, then test again."
+                                        failed -> "Check the IP address and make sure Windows is listening."
+                                        invalid -> "Example: 192.168.1.105"
+                                        else -> null
+                                    },
+                                    foreground = when { reachable -> c.success; failed || invalid -> c.danger; else -> c.secondary },
+                                    background = when { reachable -> c.successContainer; failed || invalid -> c.dangerContainer; else -> c.inset }
                                 )
-                            }
-
-                            val connectionSucceeded =
-                                connectionStatus.startsWith("Server says:")
-
-                            val connectionFailed =
-                                connectionStatus.startsWith("Connection failed:") ||
-                                        connectionStatus.startsWith("Receiver error:") ||
-                                        connectionStatus == "Local network permission denied"
-
-                            val friendlyConnectionStatus = when {
-                                connectionSucceeded ->
-                                    "Receiver reachable"
-
-                                connectionFailed ->
-                                    "Receiver unreachable"
-
-                                connectionStatus == "Connecting..." ->
-                                    "Checking receiver..."
-
-                                connectionStatus == "Not connected" ||
-                                        connectionStatus == "Not checked" ->
-                                    "Receiver not checked"
-
-                                else -> connectionStatus
-                            }
-
-                            val connectionColor = when {
-                                connectionSucceeded ->
-                                    successColor
-
-                                connectionFailed ->
-                                    MaterialTheme.colorScheme.error
-
-                                else ->
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-
-                            Text(
-                                text = friendlyConnectionStatus,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = connectionColor
-                            )
-
-                            if (connectionSucceeded) {
-                                Text(
-                                    text = "Last connection check successful",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            if (connectionFailed) {
-                                Text(
-                                    text = "Check the IP address and make sure the Windows receiver is listening.",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-
-                                var showConnectionDetails by remember {
-                                    mutableStateOf(false)
+                                if (failed) {
+                                    TextButton(onClick = { showConnectionDetails = !showConnectionDetails },
+                                        modifier = Modifier.heightIn(min = 48.dp)) {
+                                        Text(if (showConnectionDetails) "Hide technical details" else "Show technical details")
+                                    }
+                                    if (showConnectionDetails) Text(connectionStatus, color = c.secondary,
+                                        style = MaterialTheme.typography.bodySmall)
                                 }
+                            }
 
-                                TextButton(
+                            DeskCard("DOCUMENT", "Select File") {
+                                OutlinedButton(
+                                    enabled = !controlsBusy,
                                     onClick = {
-                                        showConnectionDetails = !showConnectionDetails
-                                    }
-                                ) {
-                                    Text(
-                                        if (showConnectionDetails)
-                                            "Hide technical details"
-                                        else
-                                            "Show technical details"
-                                    )
-                                }
-
-                                if (showConnectionDetails) {
-                                    Text(
-                                        text = connectionStatus,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        } // Windows Receiver inner Column
-                    } // Windows Receiver ElevatedCard
-
-                    // Document Selection card
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = "Document Selection",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            Text(
-                                text = "Select a PDF or DOCX document to send to Windows. Maximum size: 10 MB.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            OutlinedButton(
-                                enabled = !isSending,
-                                onClick = {
-                                    documentPicker.launch(
-                                        arrayOf(
-                                            "application/pdf",
-                                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                                        )
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Choose Document")
+                                        documentPicker.launch(arrayOf("application/pdf",
+                                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, c.border)
+                                ) { Text("Choose Document") }
+                                DocumentPreview(selectedName, selectedSize, selectedUri != null)
+                                DeskPill("PDF & DOCX · 10 MB maximum", c.inset, c.secondary)
                             }
 
-                            if (selectedName != null) {
-                                val documentName = selectedName!!
-
-                                val documentType = when {
-                                    documentName.endsWith(".pdf", true) -> "PDF"
-                                    documentName.endsWith(".docx", true) -> "DOCX"
-                                    else -> "Unsupported"
-                                }
-
-                                val sizeLabel = selectedSize?.let {
-                                    String.format(
-                                        Locale.US,
-                                        "%.2f MB",
-                                        it / 1_000_000.0
-                                    )
-                                } ?: "Unknown size"
-
-                                val documentReady = selectedUri != null
-
-                                val eligibilityText = when {
-                                    !documentReady -> "Document not eligible for transfer"
-                                    selectedSize == null ->
-                                        "Selected - size will be checked before sending"
-                                    else -> "Ready for transfer"
-                                }
-
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                                        alpha = 0.45f
-                                    )
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = documentName,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-
-                                        Text(
-                                            text = "$documentType document · $sizeLabel",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-
-                                        Text(
-                                            text = eligibilityText,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (documentReady)
-                                                successColor
-                                            else
-                                                MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                }
-                            }
-
-                            val isSuccess =
-                                fileStatus.startsWith("Transfer successful!")
-
-                            val isRejected =
-                                fileStatus.startsWith("Transfer rejected:")
-
-                            val isFailed =
-                                fileStatus.startsWith("Transfer failed:")
-
-                            val isUncertain =
-                                fileStatus.startsWith("Transfer status uncertain.")
-
-                            val hasFinalResult =
-                                isSuccess || isRejected || isFailed || isUncertain
-
-                            val isVerifying =
-                                isSending &&
-                                        fileStatus.startsWith("File data sent.")
-
-                            val statusTitle = when {
-                                isSuccess -> "Document received"
-                                isRejected -> "Document rejected"
-                                isFailed -> "Transfer failed"
-                                isUncertain -> "Confirmation not received"
-                                isVerifying -> "Waiting for Windows verification"
-                                else -> fileStatus
-                            }
-
-                            val statusColor = when {
-                                isSuccess -> successColor
-                                isRejected || isFailed ->
-                                    MaterialTheme.colorScheme.error
-                                isUncertain -> warningColor
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-
-                            if (hasFinalResult) {
-                                val details = when {
-                                    isSuccess ->
-                                        fileStatus.removePrefix("Transfer successful!")
-                                    isRejected ->
-                                        fileStatus.removePrefix("Transfer rejected:")
-                                    isFailed ->
-                                        fileStatus.removePrefix("Transfer failed:")
-                                    else ->
-                                        fileStatus.removePrefix("Transfer status uncertain.")
-                                }.trim()
-
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = statusColor.copy(alpha = 0.10f)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement =
-                                            Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = statusTitle,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = statusColor
-                                        )
-
-                                        Text(
-                                            text = details,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-
-                                        if (isUncertain) {
-                                            Text(
-                                                text = "Check the Windows receiver before retrying.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = statusColor
-                                            )
+                            DeskCard("TRANSFER", "Send Document") {
+                                DeskButton(
+                                    text = if (isSending) "Sending..." else "Send Document",
+                                    enabled = validIp && selectedUri != null && selectedName != null && !controlsBusy,
+                                    onClick = {
+                                        val host = ipAddress.trim()
+                                        val uriText = selectedUri
+                                        val name = selectedName
+                                        when {
+                                            !isValidIpv4(host) -> transferVm.setStatus("Enter a valid IPv4 address")
+                                            uriText == null || name == null -> transferVm.setStatus("Choose a document first")
+                                            needsNetworkPermission() -> transferVm.setStatus("Tap Test Connection first to grant network permission")
+                                            else -> {
+                                                preferences.edit().putString("receiver_ip", host).apply()
+                                                transferVm.startTransfer(
+                                                    resolver = applicationContext.contentResolver,
+                                                    host = host, uri = Uri.parse(uriText), fileName = name
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                            } else if (
-                                !(selectedUri != null &&
-                                        fileStatus == "No document selected")
-                            ) {
-                                Text(
-                                    text = statusTitle,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = statusColor
                                 )
+                                TransferFeedback(transferState, selectedName, selectedUri != null, validIp)
                             }
-
-                            if (isSending) {
-                                if (isVerifying) {
-                                    LinearProgressIndicator(
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-
-                                    Text(
-                                        text = "File bytes written. Waiting for receiver confirmation...",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                } else {
-                                    LinearProgressIndicator(
-                                        progress = { transferProgress / 100f },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-
-                                    Text(
-                                        text = "$transferProgress% of file bytes written",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
-
-                            Button(
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = selectedUri != null &&
-                                        selectedName != null &&
-                                        !isSending,
-                                onClick = {
-                                    val host = ipAddress.trim()
-                                    val uriText = selectedUri
-                                    val name = selectedName
-
-                                    val needsPermission =
-                                        Build.VERSION.SDK_INT >= 37 &&
-                                                applicationInfo.targetSdkVersion >= 37
-
-                                    when {
-                                        host.isEmpty() -> {
-                                            transferVm.setStatus("Enter the receiver IP address")
-                                        }
-
-                                        uriText == null || name == null -> {
-                                            transferVm.setStatus("Choose a document first")
-                                        }
-
-                                        needsPermission &&
-                                                checkSelfPermission(
-                                                    localNetworkPermission
-                                                ) != PackageManager.PERMISSION_GRANTED -> {
-                                            transferVm.setStatus("Tap Connect first to grant network permission")
-                                        }
-
-                                        else -> {
-                                            transferVm.startTransfer(
-                                                resolver = applicationContext.contentResolver,
-                                                host = host,
-                                                uri = Uri.parse(uriText),
-                                                fileName = name
-                                            )
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text(
-                                    if (isSending) "Sending..."
-                                    else "Send Document"
-                                )
-                            }
-                        } // Closes Document Selection Column
-                    } // Closes Document Selection ElevatedCard
-
+                        }
+                    }
                 }
             }
         }
     }
 
-    private fun getDocumentInfo(
-        uri: Uri
-    ): Pair<String, Long?> {
-
+    private fun getDocumentInfo(uri: Uri): Pair<String, Long?> {
         var name = uri.lastPathSegment ?: "Unknown"
         var size: Long? = null
-
-        contentResolver.query(
-            uri,
-            arrayOf(
-                OpenableColumns.DISPLAY_NAME,
-                OpenableColumns.SIZE
-            ),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+            null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
-                val nameIndex = cursor.getColumnIndex(
-                    OpenableColumns.DISPLAY_NAME
-                )
-
-                val sizeIndex = cursor.getColumnIndex(
-                    OpenableColumns.SIZE
-                )
-
-                if (
-                    nameIndex >= 0 &&
-                    !cursor.isNull(nameIndex)
-                ) {
-                    name = cursor.getString(nameIndex)
-                }
-
-                if (
-                    sizeIndex >= 0 &&
-                    !cursor.isNull(sizeIndex)
-                ) {
-                    size = cursor.getLong(sizeIndex)
-                }
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (nameIndex >= 0 && !cursor.isNull(nameIndex)) name = cursor.getString(nameIndex)
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
             }
         }
-
         return Pair(name, size)
     }
 
-
-    private fun connectToReceiver(
-        host: String,
-        onResult: (String) -> Unit
-    ) {
-        Thread {
-            val result = try {
-                Socket().use { socket ->
-                    socket.connect(
-                        InetSocketAddress(host, 5050),
-                        5000
-                    )
-
-                    socket.soTimeout = 15000
-
-                    val output = DataOutputStream(
-                        BufferedOutputStream(
-                            socket.getOutputStream()
-                        )
-                    )
-
-                    // PrintLink protocol + PING operation.
-                    output.write(
-                        "PLK1".toByteArray(Charsets.US_ASCII)
-                    )
-                    output.writeByte(1)
-                    output.flush()
-
-                    val (success, message) =
-                        readReceiverStatus(socket)
-
-                    if (success)
-                        "Server says: $message"
-                    else
-                        "Receiver error: $message"
-                }
-            } catch (e: Exception) {
-                "Connection failed: ${e.message}"
-            }
-
-            runOnUiThread {
-                onResult(result)
-            }
-        }.start()
+    // Exact existing PLK1 connection-test frame, now on Dispatchers.IO.
+    private fun pingReceiver(host: String): String = try {
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress(host, 5050), 5000)
+            socket.soTimeout = 15000
+            val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
+            output.write("PLK1".toByteArray(Charsets.US_ASCII))
+            output.writeByte(1)
+            output.flush()
+            val (success, message) = readReceiverStatus(socket)
+            if (success) "Server says: $message" else "Receiver error: $message"
+        }
+    } catch (e: Exception) {
+        "Connection failed: ${e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName}"
     }
 
-
-    private fun readReceiverStatus(
-        socket: Socket
-    ): Pair<Boolean, String> {
-        val input = DataInputStream(
-            BufferedInputStream(
-                socket.getInputStream()
-            )
-        )
-
+    private fun readReceiverStatus(socket: Socket): Pair<Boolean, String> {
+        val input = DataInputStream(BufferedInputStream(socket.getInputStream()))
         val statusCode = input.readUnsignedByte()
         val messageLength = input.readUnsignedShort()
-
-        require(statusCode == 0 || statusCode == 1) {
-            "Invalid receiver status"
-        }
-
-        require(messageLength in 1..512) {
-            "Invalid receiver message"
-        }
-
-        val messageBytes = ByteArray(messageLength)
-        input.readFully(messageBytes)
-
-        return Pair(
-            statusCode == 1,
-            String(messageBytes, Charsets.UTF_8)
-        )
+        require(statusCode == 0 || statusCode == 1) { "Invalid receiver status" }
+        require(messageLength in 1..512) { "Invalid receiver message" }
+        val bytes = ByteArray(messageLength)
+        input.readFully(bytes)
+        return Pair(statusCode == 1, String(bytes, Charsets.UTF_8))
     }
 }
 
+private fun isValidIpv4(value: String): Boolean {
+    val parts = value.split('.')
+    return parts.size == 4 && parts.all { part ->
+        part.isNotEmpty() && part.length <= 3 && part.all { it in '0'..'9' } &&
+            (part.length == 1 || part[0] != '0') && (part.toIntOrNull() ?: -1) in 0..255
+    }
+}
+
+@Composable
+private fun BrandHeader() {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().background(Brush.horizontalGradient(
+            0f to PrintLinkDeepBlue, 0.78f to PrintLinkBlue, 1f to PrintLinkAzure
+        )).padding(18.dp)
+    ) {
+        val compact = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.25f
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = HeaderWhite,
+                    modifier = Modifier.size(46.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_printlink_cloud), contentDescription = null,
+                            tint = PrintLinkBlue, modifier = Modifier.size(28.dp))
+                    }
+                }
+                Text("PrintLink", color = HeaderWhite, style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.weight(1f))
+                if (!compact) DeskPill("SENDER", HeaderWhite, PrintLinkDeepBlue)
+            }
+            if (compact) DeskPill("SENDER", HeaderWhite, PrintLinkDeepBlue)
+            Text("ACICSTANCE Corner · Offline Document Desk", color = HeaderWhite,
+                style = MaterialTheme.typography.bodyMedium)
+            DeskPill("Local network only", PrintLinkDeepBlue, HeaderWhite)
+        }
+    }
+}
+
+@Composable
+private fun DeskCard(eyebrow: String, title: String, content: @Composable ColumnScope.() -> Unit) {
+    val c = LocalDeskColors.current
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        color = c.card, contentColor = c.ink, border = BorderStroke(1.dp, c.border)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(eyebrow, color = c.primary, style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold)
+                Text(title, style = MaterialTheme.typography.titleLarge, color = c.ink)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun DeskPill(text: String, background: Color, foreground: Color) {
+    Surface(shape = RoundedCornerShape(12.dp), color = background, contentColor = foreground) {
+        Text(text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelMedium, color = foreground)
+    }
+}
+
+@Composable
+private fun DeskButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val c = LocalDeskColors.current
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    Button(onClick = onClick, enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = RoundedCornerShape(12.dp), interactionSource = interactions,
+        colors = ButtonDefaults.buttonColors(containerColor = if (pressed) c.pressed else c.primary,
+            contentColor = c.onPrimary, disabledContainerColor = c.inset, disabledContentColor = c.secondary)) {
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun ReceiverAddressFields(address: String, enabled: Boolean, onChange: (String) -> Unit) {
+    val c = LocalDeskColors.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stack = maxWidth < 270.dp || LocalDensity.current.fontScale > 1.25f
+        val addressField: @Composable (Modifier) -> Unit = { modifier ->
+            OutlinedTextField(value = address, onValueChange = onChange,
+                enabled = enabled, singleLine = true, modifier = modifier,
+                label = { Text("Local IPv4", style = MaterialTheme.typography.bodySmall) },
+                placeholder = { Text("192.168.1.105", style = MaterialTheme.typography.bodySmall) },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = c.inset, unfocusedContainerColor = c.inset,
+                    disabledContainerColor = c.inset, focusedBorderColor = c.primary,
+                    unfocusedBorderColor = c.border, disabledBorderColor = c.border,
+                    focusedTextColor = c.ink, unfocusedTextColor = c.ink, disabledTextColor = c.secondary,
+                    focusedLabelColor = c.primary, unfocusedLabelColor = c.secondary,
+                    cursorColor = c.primary
+                ))
+        }
+        val portBadge: @Composable () -> Unit = {
+            Surface(shape = RoundedCornerShape(12.dp), color = c.inset,
+                border = BorderStroke(1.dp, c.border)) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("PORT", style = MaterialTheme.typography.labelMedium, color = c.secondary)
+                    Text("5050", style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                        color = c.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (stack) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                addressField(Modifier.fillMaxWidth())
+                portBadge()
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                addressField(Modifier.weight(1f))
+                portBadge()
+            }
+        }
+    }
+}
+
+@Composable
+private fun DocumentPreview(name: String?, size: Long?, eligible: Boolean) {
+    val c = LocalDeskColors.current
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = c.inset,
+        contentColor = c.ink, border = BorderStroke(1.dp, c.border)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (name == null) {
+                Text("No document selected", color = c.secondary, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                val type = when {
+                    name.endsWith(".pdf", true) -> "PDF"
+                    name.endsWith(".docx", true) -> "DOCX"
+                    else -> "Unsupported"
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DeskPill(type, if (type == "DOCX") c.docxContainer else c.dangerContainer,
+                        if (type == "DOCX") c.docx else c.danger)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(size?.let { String.format(Locale.US, "%.2f MB", it / 1_000_000.0) } ?: "Unknown size",
+                            color = c.secondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(when { !eligible -> "Document not eligible for transfer"; size == null -> "Size will be checked before sending"; else -> "Ready for transfer" },
+                    style = MaterialTheme.typography.labelMedium, color = if (eligible) c.success else c.danger)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPanel(title: String, details: String?, foreground: Color, background: Color) {
+    val c = LocalDeskColors.current
+    Surface(Modifier.fillMaxWidth(), color = background, contentColor = c.ink, shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = foreground)
+            if (!details.isNullOrBlank()) Text(details, style = MaterialTheme.typography.bodySmall, color = c.ink)
+        }
+    }
+}
+
+@Composable
+private fun TransferFeedback(state: TransferUiState, selectedName: String?, eligible: Boolean, validIp: Boolean) {
+    val c = LocalDeskColors.current
+    val status = state.status
+    val success = status.startsWith("Transfer successful!")
+    val rejection = status.startsWith("Transfer rejected:")
+    val failure = status.startsWith("Transfer failed:")
+    val uncertain = status.startsWith("Transfer status uncertain.")
+    val verifying = state.isSending && status.startsWith("File data sent.")
+    when {
+        state.isSending -> {
+            Text(if (verifying) "Waiting for Windows verification" else status,
+                style = MaterialTheme.typography.titleSmall, color = c.ink)
+            if (verifying) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = c.primary, trackColor = c.track)
+            else LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth(),
+                color = c.primary, trackColor = c.track)
+            Text(if (verifying) "${state.progress}% of file bytes written. Waiting for receiver confirmation..." else "${state.progress}% of file bytes written",
+                color = c.secondary, style = MaterialTheme.typography.bodySmall)
+        }
+        success || rejection || failure || uncertain -> {
+            val prefix = when { success -> "Transfer successful!"; rejection -> "Transfer rejected:";
+                failure -> "Transfer failed:"; else -> "Transfer status uncertain." }
+            val title = when { success -> "Document received"; rejection -> "Document rejected";
+                failure -> "Transfer failed"; else -> "Confirmation not received" }
+            StatusPanel(title, status.removePrefix(prefix).trim(),
+                when { success -> c.success; uncertain -> c.warning; else -> c.danger },
+                when { success -> c.successContainer; uncertain -> c.warningContainer; else -> c.dangerContainer })
+        }
+        status.startsWith("Unable to open file") || status.startsWith("Tap Test Connection") ||
+            (selectedName != null && !eligible && status != "No document selected") ->
+            StatusPanel("Document not ready", status, c.danger, c.dangerContainer)
+        else -> {
+            val hint = when {
+                !eligible -> "Choose a supported document to begin."
+                !validIp -> "Enter a valid receiver IPv4 address."
+                else -> "Ready to send."
+            }
+            Text(hint, color = c.secondary, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
