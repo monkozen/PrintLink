@@ -78,13 +78,16 @@ public partial class MainWindow : Window
         }
         catch (SocketException ex)
         {
-            FooterStatusText.Text = "Port 5050 is busy or blocked";
+            FooterStatusText.Text = "Could not start TCP or UDP listener";
+
             MessageBox.Show(
                 this,
-                $"Could not start listening on port {PrintLinkProtocol.Port}.\n\n{ex.Message}\n\n" +
-                "Another program may be using the port, or Windows Firewall is blocking it. " +
-                "Allow PrintLink Receiver in Windows Firewall for private networks, then try again.",
-                "PrintLink Receiver",
+                $"Could not start PrintLink Receiver.\n\n" +
+                $"Required ports: TCP {PrintLinkProtocol.Port} and " +
+                $"UDP {DiscoveryProtocol.DiscoveryPort}.\n\n" +
+                $"{ex.Message}\n\n" +
+                "Check whether another program is using these ports.",
+                "PrintLink Receiver - Connection Error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return;
@@ -98,7 +101,7 @@ public partial class MainWindow : Window
         }
 
         ApplyListeningState(true);
-        FooterStatusText.Text = $"Listening on port {PrintLinkProtocol.Port}";
+        FooterStatusText.Text =     $"Listening · TCP {PrintLinkProtocol.Port} · Discovery UDP {DiscoveryProtocol.DiscoveryPort}";
     }
 
     private void StopListening()
@@ -106,7 +109,7 @@ public partial class MainWindow : Window
         _receiver.Stop();
         ApplyListeningState(false);
         ResetTransferPanel();
-        FooterStatusText.Text = $"Stopped · port {PrintLinkProtocol.Port} is closed";
+        FooterStatusText.Text = "Stopped · Transfer and discovery services closed";
     }
 
     private void ApplyListeningState(bool isListening)

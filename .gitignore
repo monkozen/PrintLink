@@ -64,3 +64,6 @@ tests/outputs/
 
 # NOTE: Do NOT ignore gradle/wrapper/gradle-wrapper.jar.
 # Gradle wrapper files, build scripts, .csproj, and source code belong in Git.
+
+# Generated WPF publish output
+/windows-receiver-wpf/PrintLink.Receiver/publish/

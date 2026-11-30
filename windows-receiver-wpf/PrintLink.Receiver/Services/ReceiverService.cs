@@ -57,6 +57,8 @@ public sealed class ReceiverService : IDisposable
     private TcpListener? _listener;
     private CancellationTokenSource? _cancellation;
     private Task? _loop;
+    private DiscoveryService? _discovery;
+    private Task? _discoveryLoop;
 
     /// <summary>1 while a document is being received, 0 when the receiver is free.</summary>
     private int _busy;
@@ -72,6 +74,7 @@ public sealed class ReceiverService : IDisposable
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PrintLinkReceived");
 
     /// <summary>Starts the listener. Throws when the port is busy or not permitted.</summary>
+
     public void Start()
     {
         if (IsListening)
@@ -79,12 +82,39 @@ public sealed class ReceiverService : IDisposable
 
         Directory.CreateDirectory(SaveFolder);
 
-        var listener = new TcpListener(IPAddress.Any, PrintLinkProtocol.Port);
-        listener.Start();
+        var listener = new TcpListener(
+            IPAddress.Any,
+            PrintLinkProtocol.Port
+        );
+
+        var cancellation = new CancellationTokenSource();
+        DiscoveryService? discovery = null;
+
+        try
+        {
+            listener.Start();
+            discovery = new DiscoveryService();
+        }
+        catch
+        {
+            discovery?.Dispose();
+            listener.Stop();
+            cancellation.Dispose();
+            throw;
+        }
 
         _listener = listener;
-        _cancellation = new CancellationTokenSource();
-        _loop = Task.Run(() => AcceptLoopAsync(listener, SaveFolder, _cancellation.Token));
+        _discovery = discovery;
+        _cancellation = cancellation;
+        CancellationToken token = cancellation.Token;
+
+        string folder = SaveFolder;
+
+        _loop = Task.Run(
+            () => AcceptLoopAsync(listener, folder, token)
+        );
+
+        _discoveryLoop = discovery.RunAsync(token);
     }
 
     public void Stop()
@@ -93,9 +123,17 @@ public sealed class ReceiverService : IDisposable
             return;
 
         _cancellation?.Cancel();
+
+        _discovery?.Dispose();
+
         _listener?.Stop();
+
+        _discovery = null;
         _listener = null;
+
         _cancellation = null;
+
+        _discoveryLoop = null;
         _loop = null;
     }
 
